@@ -28,20 +28,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
-            APK=downloads/SFC26-2.3.2-TEST2-ANDROID-SIGNED.apk
-            EXPECTED=b20ca985c290f8f65062001380c1473dc982bfbedaedc4fd52e78894284e779e
-            ACTUAL=$(sha256sum "$APK" | cut -d " " -f1)
-            echo EXPECTED_SHA256=$EXPECTED
-            echo ACTUAL_SHA256=$ACTUAL
-            if [ "$ACTUAL" != "$EXPECTED" ]; then echo SHA256_CHECK=FAIL; exit 1; fi
-            echo SHA256_CHECK=PASS
-            AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)
-            PACKAGE=$("$AAPT" dump badging "$APK" 2>/dev/null | python3 -c "import sys; s=sys.stdin.readline(); q=chr(39); print(s.split(q)[1])")
-            echo APK_PACKAGE=$PACKAGE
-            if [ -z "$PACKAGE" ]; then echo PACKAGE_EXTRACTION=FAIL; exit 2; fi
-            if adb install -r "$APK" > /tmp/adb-install.log 2>&1; then rc=0; else rc=$?; fi; cat /tmp/adb-install.log; echo ADB_INSTALL_EXIT_CODE=$rc; if [ $rc -ne 0 ]; then adb logcat -d -v brief > /tmp/failure-logcat.txt; cat /tmp/failure-logcat.txt; exit $rc; fi
-            if adb shell monkey -p "$PACKAGE" 1 > /tmp/adb-launch.log 2>&1; then rc=0; else rc=$?; fi; cat /tmp/adb-launch.log; echo ADB_LAUNCH_EXIT_CODE=$rc; if [ $rc -ne 0 ]; then adb logcat -d -v brief > /tmp/failure-logcat.txt; cat /tmp/failure-logcat.txt; exit $rc; fi
-            sleep 8
-            if PID=$(adb shell pidof "$PACKAGE" 2>&1); then rc=0; else rc=$?; fi; PID=$(printf "%s" "$PID" | tr -d "\r"); echo ADB_PIDOF_EXIT_CODE=$rc; echo RUNNING_PROCESS_PID=$PID
-            if [ -z "$PID" ]; then adb logcat -d -v brief > /tmp/failure-logcat.txt; cat /tmp/failure-logcat.txt; exit 1; fi
-            echo ANDROID_10_SMOKE_TEST=PASS
+            ACTUAL=$(sha256sum downloads/SFC26-2.3.2-TEST2-ANDROID-SIGNED.apk | cut -d " " -f1); EXPECTED=b20ca985c290f8f65062001380c1473dc982bfbedaedc4fd52e78894284e779e; echo EXPECTED_SHA256=$EXPECTED; echo ACTUAL_SHA256=$ACTUAL; if [ "$ACTUAL" != "$EXPECTED" ]; then echo SHA256_CHECK=FAIL; exit 1; fi; echo SHA256_CHECK=PASS
+            AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1); PACKAGE=$("$AAPT" dump badging downloads/SFC26-2.3.2-TEST2-ANDROID-SIGNED.apk 2>/dev/null | python3 -c "import sys; s=sys.stdin.readline(); q=chr(39); print(s.split(q)[1])"); echo APK_PACKAGE=$PACKAGE; test -n "$PACKAGE"
+            if adb install -r downloads/SFC26-2.3.2-TEST2-ANDROID-SIGNED.apk > /tmp/adb-install.log 2>&1; then rc=0; else rc=$?; fi; cat /tmp/adb-install.log; echo ADB_INSTALL_EXIT_CODE=$rc; if [ $rc -ne 0 ]; then adb logcat -d -v brief > /tmp/failure-logcat.txt; cat /tmp/failure-logcat.txt; exit $rc; fi
+            PACKAGE=$("$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)" dump badging downloads/SFC26-2.3.2-TEST2-ANDROID-SIGNED.apk 2>/dev/null | python3 -c "import sys; s=sys.stdin.readline(); q=chr(39); print(s.split(q)[1])"); if adb shell monkey -p "$PACKAGE" 1 > /tmp/adb-launch.log 2>&1; then rc=0; else rc=$?; fi; cat /tmp/adb-launch.log; echo ADB_LAUNCH_EXIT_CODE=$rc; if [ $rc -ne 0 ]; then adb logcat -d -v brief > /tmp/failure-logcat.txt; cat /tmp/failure-logcat.txt; exit $rc; fi
+            PACKAGE=$("$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)" dump badging downloads/SFC26-2.3.2-TEST2-ANDROID-SIGNED.apk 2>/dev/null | python3 -c "import sys; s=sys.stdin.readline(); q=chr(39); print(s.split(q)[1])"); sleep 8; if PID=$(adb shell pidof "$PACKAGE" 2>&1); then rc=0; else rc=$?; fi; PID=$(printf "%s" "$PID" | tr -d "\r"); echo ADB_PIDOF_EXIT_CODE=$rc; echo RUNNING_PROCESS_PID=$PID; if [ -z "$PID" ]; then adb logcat -d -v brief > /tmp/failure-logcat.txt; cat /tmp/failure-logcat.txt; exit 1; fi; echo ANDROID_10_SMOKE_TEST=PASS
