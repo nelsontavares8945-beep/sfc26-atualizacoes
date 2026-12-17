@@ -1,0 +1,43 @@
+name: Android 10 APK smoke test
+on:
+  push:
+    branches: [main]
+    paths:
+      - downloads/SFC26-2.3.2-TEST2-ANDROID-SIGNED.apk
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install, launch, and verify process on Android 10
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            set +e
+            APK=downloads/SFC26-2.3.2-TEST2-ANDROID-SIGNED.apk
+            EXPECTED=b20ca985c290f8f65062001380c1473dc982bfbedaedc4fd52e78894284e779e
+            printf "%s  %s\n" "$EXPECTED" "$APK" | sha256sum -c -
+            rc=$?; echo SHA256_CHECK_EXIT_CODE=$rc; if [ $rc -ne 0 ]; then exit $rc; fi
+            AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)
+            PACKAGE=$("$AAPT" dump badging "$APK" 2>/dev/null | python3 -c "import sys; s=sys.stdin.readline(); q=chr(39); print(s.split(q)[1] if q in s else )")
+            echo APK_PACKAGE=$PACKAGE
+            if [ -z "$PACKAGE" ]; then echo PACKAGE_EXTRACTION_FAILED; exit 2; fi
+            adb install -r "$APK" > /tmp/install.log 2>&1
+            rc=$?; cat /tmp/install.log; echo ADB_INSTALL_EXIT_CODE=$rc
+            if [ $rc -ne 0 ]; then adb logcat -d -v brief > /tmp/failure-logcat.txt; cat /tmp/failure-logcat.txt; exit $rc; fi
+            adb shell monkey -p "$PACKAGE" 1 > /tmp/launch.log 2>&1
+            rc=$?; cat /tmp/launch.log; echo ADB_LAUNCH_EXIT_CODE=$rc
+            if [ $rc -ne 0 ]; then adb logcat -d -v brief > /tmp/failure-logcat.txt; cat /tmp/failure-logcat.txt; exit $rc; fi
+            sleep 8
+            PID=$(adb shell pidof "$PACKAGE" 2>&1 | tr -d "\r")
+            rc=$?; echo ADB_PIDOF_EXIT_CODE=$rc; echo RUNNING_PROCESS_PID=$PID
+            if [ -z "$PID" ]; then adb logcat -d -v brief > /tmp/failure-logcat.txt; cat /tmp/failure-logcat.txt; exit 1; fi
+            echo ANDROID_10_SMOKE_TEST=PASS
